@@ -54,6 +54,7 @@ The Jenkins agent executing `Jenkinsfile` must have these CLI tools in `$PATH`:
 Install these plugins via **Manage Jenkins -> Plugins**:
 - **Pipeline** (`workflow-aggregator`)
 - **Git** (`git`)
+- **GitHub** (`github`) — required for `githubPush()` webhook trigger
 - **Credentials Binding** (`credentials-binding`)
 - **AWS Steps / AWS Credentials** (`aws-credentials`)
 - **Timestamper** (`timestamper`)
@@ -106,6 +107,20 @@ Go to **Manage Jenkins -> Credentials -> System -> Global credentials -> Add Cre
 2. Check **`BUILD_ALL`** = **`true`**.
    - **Why?** On the very first deployment, all 10 microservices must be built and pushed to ECR so every pod in `cinebook-dev` has a valid image tag.
 3. On subsequent commits, leave `BUILD_ALL=false` — `Jenkinsfile` runs `git diff --name-only HEAD~1 HEAD` and builds **only** the modified services under `services/<name>/`.
+
+### Step 3B — Enable GitHub Webhook (Auto-Trigger on `git push`)
+[Jenkinsfile](file:///home/chandraprakash/Downloads/CI-CD/cinebook/Jenkinsfile) already includes `triggers { githubPush() }`. To connect GitHub:
+
+1. **Expose Jenkins publicly** (GitHub cannot send webhooks to `localhost`):
+   - If Jenkins runs on EC2/EKS: use `http(s)://<JENKINS_PUBLIC_IP_OR_DOMAIN>:8080`
+   - If Jenkins runs locally on port `8081`: expose it temporarily with `ngrok http 8081` (gives `https://<id>.ngrok-free.app`).
+2. **In Jenkins Job (`cinebook-cicd` -> Configure -> Build Triggers):**
+   - Check **`GitHub hook trigger for GITScm polling`** and save.
+3. **In GitHub Repository (`https://github.com/Chandra-pwr/cinebook` -> Settings -> Webhooks -> Add webhook):**
+   - **Payload URL:** `https://<JENKINS_PUBLIC_URL>/github-webhook/` *(trailing slash `/` is mandatory)*
+   - **Content type:** `application/json`
+   - **Which events would you like to trigger this webhook?** Select **`Just the push event`**
+   - Check **Active** -> click **Add webhook** (green tick confirms GitHub ping succeeded).
 
 ---
 

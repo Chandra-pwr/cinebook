@@ -7,6 +7,10 @@ pipeline {
         buildDiscarder(logRotator(numToKeepStr: '20'))
     }
 
+    triggers {
+        githubPush()
+    }
+
     parameters {
         booleanParam(
             name: 'BUILD_ALL',

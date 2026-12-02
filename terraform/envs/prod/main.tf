@@ -60,3 +60,15 @@ module "eks" {
   cluster_admin_role_arns = concat(var.enable_jenkins ? [module.jenkins[0].iam_role_arn] : [], var.extra_cluster_admin_role_arns)
   tags                    = local.common_tags
 }
+
+module "acm" {
+  count  = var.enable_acm ? 1 : 0
+  source = "../../modules/acm"
+
+  project_name              = var.project_name
+  environment               = var.environment
+  domain_name               = var.acm_domain_name
+  subject_alternative_names = var.acm_subject_alternative_names
+  route53_zone_id           = var.route53_zone_id
+  tags                      = local.common_tags
+}

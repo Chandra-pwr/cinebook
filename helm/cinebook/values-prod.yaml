@@ -11,7 +11,10 @@ ingress:
   host: cinebook.example.com
   annotations:
     nginx.ingress.kubernetes.io/proxy-body-size: "4m"
-    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+    # Keep 3600s timeout and disable proxy buffering for SSE seat/notification streams
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"
+    # Terminate HTTPS with your AWS ACM certificate ARN on ingress-nginx NLB/ELB
     nginx.ingress.kubernetes.io/ssl-redirect: "true"
 
 frontend:

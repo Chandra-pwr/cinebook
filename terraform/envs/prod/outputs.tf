@@ -47,3 +47,13 @@ output "jenkins_url" {
   description = "Optional production Jenkins web UI URL"
   value       = var.enable_jenkins ? module.jenkins[0].jenkins_url : null
 }
+
+output "acm_certificate_arn" {
+  description = "ACM TLS certificate ARN for production HTTPS termination on AWS Load Balancer"
+  value       = var.enable_acm ? module.acm[0].certificate_arn : null
+}
+
+output "acm_dns_validation_records" {
+  description = "DNS CNAME records required when validating ACM manually outside Route 53"
+  value       = var.enable_acm ? module.acm[0].domain_validation_options : []
+}

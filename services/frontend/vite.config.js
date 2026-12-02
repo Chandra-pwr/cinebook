@@ -6,6 +6,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // [LOCAL DEV BACKEND URL] Change this target if api-gateway runs on a different host/port
       '/api': 'http://localhost:3000',
     },
   },

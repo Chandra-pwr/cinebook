@@ -1,17 +1,21 @@
 const express = require('express');
-const { Pool } = require('pg');
+const config = require('./config/app.config');
+const { pool, checkDatabaseHealth } = require('./config/database');
 const { createTelemetry } = require('./telemetry');
 
-const PORT = Number(process.env.PORT || 3000);
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const { register, paymentsTotal, metricsMiddleware } = createTelemetry('payment');
-
+const { register, paymentsTotal, metricsMiddleware } = createTelemetry(config.serviceName);
 const app = express();
+
 app.use(express.json());
 app.use(metricsMiddleware);
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'payment', timestamp: new Date().toISOString() });
+app.get('/health', async (_req, res) => {
+  try {
+    await checkDatabaseHealth();
+    res.json({ status: 'ok', service: config.serviceName, database: 'up', timestamp: new Date().toISOString() });
+  } catch (err) {
+    res.status(503).json({ status: 'degraded', service: config.serviceName, database: 'down', error: err.message });
+  }
 });
 
 app.get('/metrics', async (_req, res) => {
@@ -46,6 +50,14 @@ app.post('/payments/process', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`payment service listening on port ${PORT}`);
+const server = app.listen(config.port, () => {
+  console.log(`${config.serviceName} service listening on port ${config.port}`);
 });
+
+function shutdown(signal) {
+  console.log(`${config.serviceName} received ${signal}, closing gracefully`);
+  server.close(() => pool.end().finally(() => process.exit(0)));
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

@@ -209,6 +209,7 @@ For full architecture internals, line-by-line command explanations, and troubles
 - **Docker Deployment:** [docs/docker-deployment.md](docs/docker-deployment.md) — 13-container Compose topology, multi-stage non-root Dockerfiles, `.env` setup, Redis/Postgres verification, and troubleshooting.
 - **Kubernetes (EKS + Helm) Deployment:** [docs/kubernetes-deployment.md](docs/kubernetes-deployment.md) — Terraform VPC/ECR/EKS provisioning, ECR image push, NGINX Ingress, Metrics Server, Prometheus/Grafana, Bitnami Postgres/Redis/RabbitMQ, Helm `dev`/`prod` deploy, and HPA verification.
 - **Jenkins CI/CD Deployment:** [docs/jenkins-deployment.md](docs/jenkins-deployment.md) — Agent CLI setup, required Jenkins plugins, exact 5 credential IDs, `BUILD_ALL=true` initial run, Trivy CVE gate, and dev-to-prod promotion.
+- **Architecture & Connectivity Map:** [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Separated component layers, configuration cheat sheet, and the end-to-end **`Terraform -> DB -> Backend -> Frontend` Generate & Paste URL handshake**.
 - **Error-Based Learning Template:** [docs/error-based-learning.template.md](docs/error-based-learning.template.md) — Starter template used to create a fresh local `docs/error-based-learning.md` per clone (git-ignored).
 
 ---

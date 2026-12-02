@@ -1,14 +1,9 @@
 const express = require('express');
-const Redis = require('ioredis');
+const config = require('./config/app.config');
+const { redis, redisSub, checkRedisHealth, closeRedis } = require('./config/redis');
 const { createTelemetry } = require('./telemetry');
 
-const PORT = Number(process.env.PORT || 3000);
-const LOCK_TTL_SECONDS = 300;
-const REDIS_URL = process.env.REDIS_URL || 'redis://redis:6379';
-const redis = new Redis(REDIS_URL);
-const redisSub = new Redis(REDIS_URL);
-const { register, seatLocksTotal, metricsMiddleware } = createTelemetry('seat-lock');
-
+const { register, seatLocksTotal, metricsMiddleware } = createTelemetry(config.serviceName);
 const sseClients = new Map(); // showId -> Set<res>
 
 redisSub.psubscribe('seat-events:*', (err) => {
@@ -47,8 +42,13 @@ const app = express();
 app.use(express.json());
 app.use(metricsMiddleware);
 
-app.get('/health', (_req, res) => {
-  res.json({ status: 'ok', service: 'seat-lock', redisStatus: redis.status, timestamp: new Date().toISOString() });
+app.get('/health', async (_req, res) => {
+  try {
+    await checkRedisHealth();
+    res.json({ status: 'ok', service: config.serviceName, redisStatus: redis.status, timestamp: new Date().toISOString() });
+  } catch (err) {
+    res.status(503).json({ status: 'degraded', service: config.serviceName, redisStatus: redis.status, error: err.message });
+  }
 });
 
 app.get('/metrics', async (_req, res) => {
@@ -87,7 +87,7 @@ app.post('/seats/lock', async (req, res) => {
   const key = `seat:${showId}:${seatId}`;
   try {
     // Atomic distributed lock with 5-minute TTL to prevent double booking
-    const result = await redis.set(key, String(userId), 'NX', 'EX', LOCK_TTL_SECONDS);
+    const result = await redis.set(key, String(userId), 'NX', 'EX', config.lockTtlSeconds);
     if (result === 'OK') {
       seatLocksTotal.inc({ outcome: 'success' });
       publishSeatEvent(showId, { type: 'LOCKED', seatId, userId: String(userId) });
@@ -97,7 +97,7 @@ app.post('/seats/lock', async (req, res) => {
         showId,
         seatId,
         userId: String(userId),
-        ttlSeconds: LOCK_TTL_SECONDS,
+        ttlSeconds: config.lockTtlSeconds,
       });
     }
 
@@ -170,6 +170,14 @@ app.delete('/seats/lock', async (req, res) => {
   }
 });
 
-app.listen(PORT, () => {
-  console.log(`seat-lock service listening on port ${PORT}`);
+const server = app.listen(config.port, () => {
+  console.log(`${config.serviceName} service listening on port ${config.port}`);
 });
+
+function shutdown(signal) {
+  console.log(`${config.serviceName} received ${signal}, closing gracefully`);
+  server.close(() => closeRedis().finally(() => process.exit(0)));
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

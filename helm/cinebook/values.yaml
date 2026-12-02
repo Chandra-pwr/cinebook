@@ -7,12 +7,15 @@ global:
   existingSecret: ""
 
 config:
+  # [REDIS URL] Paste your Redis connection URL here for Kubernetes/Helm
   redisUrl: "redis://cinebook-redis-master:6379"
 
 secrets:
   # Keep placeholders here; pass real values via --set-string or pre-created existingSecret
   create: true
+  # [DATABASE URL] Paste your PostgreSQL / RDS connection URL here for Kubernetes/Helm:
   databaseUrl: "postgres://cinebook_app:<POSTGRES_PASSWORD>@cinebook-postgres:5432/cinebook"
+  # [RABBITMQ URL] Paste your RabbitMQ AMQP URL here:
   rabbitmqUrl: "amqp://cinebook_mq:<RABBITMQ_PASSWORD>@cinebook-rabbitmq:5672"
   jwtSecret: "<JWT_SECRET>"
   smtpHost: ""

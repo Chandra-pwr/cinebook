@@ -140,3 +140,27 @@ variable "extra_cluster_admin_role_arns" {
   type        = list(string)
   default     = []
 }
+
+variable "enable_acm" {
+  description = "Provision an AWS ACM TLS certificate via Terraform (requires acm_domain_name)"
+  type        = bool
+  default     = false
+}
+
+variable "acm_domain_name" {
+  description = "Primary domain name for ACM certificate (e.g., dev.cinebook.example.com)"
+  type        = string
+  default     = ""
+}
+
+variable "acm_subject_alternative_names" {
+  description = "Optional SANs for the ACM certificate"
+  type        = list(string)
+  default     = []
+}
+
+variable "route53_zone_id" {
+  description = "Optional Route 53 Hosted Zone ID for automatic ACM DNS validation"
+  type        = string
+  default     = ""
+}

@@ -97,6 +97,7 @@ AdminDashboard ("Recent Consumed booking.confirmed Events") & User Bell UI (🔔
   - `modules/ecr/`: 10 shared ECR repositories (`cinebook/<service>`) with scan-on-push & lifecycle policies.
   - `modules/eks/`: EKS cluster (`API_AND_CONFIG_MAP` access), cluster SG, OIDC provider, managed node group (`SPOT` in `dev`, `ON_DEMAND` in `prod`), `vpc-cni` / `kube-proxy` / `coredns` / `aws-ebs-csi-driver` (with IRSA role), and automated `aws_eks_access_entry` grants.
   - `modules/jenkins/`: Terraform-managed Jenkins CI/CD EC2 instance (IMDSv2, encrypted gp3), Security Group (`8080` restricted CIDR, SSM-first without open port `22`), IAM Instance Profile (ECR push + EKS describe + SSM), and `user_data` installing Docker, Jenkins, Trivy, AWS CLI v2, `kubectl`, and Helm.
+  - `modules/acm/`: Optional AWS Certificate Manager (ACM) DNS-validated TLS certificate (`aws_acm_certificate`, optional Route 53 validation) for HTTPS termination on the AWS Load Balancer in front of NGINX Ingress.
   - `envs/dev/` (`10.0.0.0/16`) and `envs/prod/` (`10.1.0.0/16`) wire these reusable modules cleanly with zero manual AWS Console steps.
 - **Containers & Kubernetes (`helm/`):**
   - Non-root container users (`appuser` / `nginx-unprivileged` on port `8080`), read-only / hardened Helm defaults via `cinebook-lib` + `cinebook`, HPAs in `values-prod.yaml`, and Kubernetes `Secret` templating (no hardcoded credentials).
@@ -111,16 +112,14 @@ To keep responsibilities clear for developers and students, every file in CineBo
 
 ### A. Application Codes (`services/*/src/` & `db/`)
 - **Frontend UI (React + Vite):** `services/frontend/src/` (`App.jsx`, `components/AdminDashboard.jsx`, `components/PosterArt.jsx`, `styles.css`, `main.jsx`), `services/frontend/index.html`, `services/frontend/vite.config.js`, `services/frontend/nginx.conf`.
-- **API Gateway:** `services/api-gateway/src/index.js` (JWT verification, request proxying, SSE streaming passthrough, telemetry).
-- **8 Backend Microservices (Node.js + Express):**
-  - `services/auth/src/` (register/login/JWT)
-  - `services/user/src/` (profiles)
-  - `services/movie/src/` (catalog CRUD)
-  - `services/theatre/src/` (cinemas & screens CRUD)
-  - `services/show/src/` (showtimes & seat map)
-  - `services/seat-lock/src/` (atomic Redis `SET NX EX 300`, Pub/Sub `seat-events:*`, SSE `/seats/stream/:showId`)
-  - `services/payment/src/` (payment ledger)
-  - `services/booking/src/` (checkout validation, Postgres insert, RabbitMQ producer + `booking.confirmed` consumer)
+- **API Gateway:** `services/api-gateway/src/` (`config/app.config.js`, `index.js` — upstream service map, JWT pass-through, SSE streaming, graceful shutdown).
+- **8 Backend Microservices (Node.js + Express — Enterprise Modular Layout):**
+  - Each service follows a clean layered structure (`src/config/app.config.js`, `src/config/database.js` or `redis.js`, `src/routes/*.routes.js`, `src/services/*.service.js`, and `src/index.js` bootstrap with live DB/Redis `/health` checks & `SIGTERM`/`SIGINT` graceful shutdown):
+    - `services/auth/src/` (`config/`, `services/password.service.js`, `routes/auth.routes.js`)
+    - `services/user/src/`, `services/movie/src/`, `services/theatre/src/`, `services/show/src/` (`config/`, `routes/`)
+    - `services/seat-lock/src/` (`config/redis.js`, atomic `SET NX EX 300`, Pub/Sub `seat-events:*`, SSE `/seats/stream/:showId`)
+    - `services/payment/src/` (`config/`, payment ledger)
+    - `services/booking/src/` (`config/`, `services/email.service.js`, `services/notification.service.js`, `services/rabbitmq.service.js`, `routes/booking.routes.js`)
 - **Database Schema & Seed Data:** `db/init.sql` (Postgres tables, `uniq_confirmed_show_seat` partial unique index, initial movies/theatres/shows).
 
 ### B. Docker Layer (Per-Service Containerization)
@@ -150,4 +149,35 @@ To keep responsibilities clear for developers and students, every file in CineBo
 - **Documentation (`docs/`, `README.md`):** `README.md`, `docs/ARCHITECTURE.md`, `docs/docker-deployment.md`, `docs/kubernetes-deployment.md`, `docs/jenkins-deployment.md`.
 - **Error-Based Learning:** `AGENTS.md`, `docs/error-based-learning.template.md`, `docs/log-error.sh`, `.agents/hooks.json`, `.agents/scripts/capture-error.py`, git-ignored `docs/error-based-learning.md`.
 - **Performance & Security Load Tests:** `tests/k6/load-test.js` (1,000-VU spike + 100-user double-booking contention).
+
+---
+
+## 8. Configuration Cheat Sheet (Where to Edit Settings)
+
+| What You Want to Configure | Exact File(s) to Edit | Key Settings / Variables |
+| :--- | :--- | :--- |
+| **Database Credentials (Local Compose)** | `.env` (copied from `.env.example`), `docker-compose.yml` | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `DATABASE_URL` |
+| **Database URL (Kubernetes / EKS)** | `helm/cinebook/values.yaml` (dev), `cinebook-prod-secrets` Secret (prod), Jenkins `cinebook-dev-database-url` | `secrets.databaseUrl` / `DATABASE_URL` (`postgres://user:pass@host:5432/cinebook`) |
+| **DB Pool & Service Defaults** *(Spring `application.properties` equivalent)* | `services/<svc>/src/config/app.config.js` & `database.js` | `PG_POOL_MAX`, `idleTimeoutMillis`, `connectionTimeoutMillis`, `port` |
+| **Database Tables & Seed Data** | `db/init.sql` | Schema DDL, `uniq_confirmed_show_seat`, initial movies/theatres/shows |
+| **Frontend → Backend URL (Local Vite Dev)** | `services/frontend/vite.config.js` | `server.proxy['/api']` -> `http://localhost:3000` |
+| **Frontend → Backend URL (Docker / NGINX)** | `services/frontend/nginx.conf`, `services/frontend/Dockerfile`, `docker-compose.yml` | `API_GATEWAY_HOST` (`api-gateway:3000`) used in `proxy_pass http://${API_GATEWAY_HOST};` |
+| **Frontend → Backend URL (Kubernetes Ingress)** | `helm/cinebook/templates/configmap.yaml`, `helm/cinebook/templates/ingress.yaml` | `API_GATEWAY_HOST` + Ingress `/api/*` routing to `<release>-api-gateway:3000` |
+| **API Gateway → 8 Microservices** | `services/api-gateway/src/config/app.config.js`, `docker-compose.yml`, `helm/cinebook/templates/configmap.yaml` | `AUTH_URL`, `USER_URL`, `MOVIE_URL`, `THEATRE_URL`, `SHOW_URL`, `SEAT_LOCK_URL`, `BOOKING_URL`, `PAYMENT_URL` |
+| **Email Notifications (SMTP / Gmail / SES)** | `.env` (local), `helm/cinebook/templates/secret.yaml`, `services/booking/src/config/app.config.js` | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` |
+| **HTTPS / ACM SSL Certificate (AWS EKS)** | `terraform/envs/{dev,prod}/terraform.tfvars`, `helm/cinebook/values-prod.yaml`, `docs/kubernetes-deployment.md` | `enable_acm = true`, `acm_domain_name`, `aws-load-balancer-ssl-cert` ARN on `ingress-nginx` |
+
+---
+
+## 9. Deployment Connectivity Handshake (`Terraform -> DB -> Backend -> Frontend`)
+
+Follow this exact **Generate -> Paste -> Verify** sequence so every layer discovers the next layer's URL without errors:
+
+| Stage & Action | What URL / Output Gets Generated | Exact File / Place Where You Paste It |
+| :--- | :--- | :--- |
+| **1. `terraform apply` (`envs/dev` or `prod`)** | • `eks_cluster_name`<br>• `ecr_repository_urls` (`<ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com`)<br>• `jenkins_url` & `jenkins_iam_role_arn`<br>• `acm_certificate_arn` | • Run `aws eks update-kubeconfig --name <eks_cluster_name>`<br>• Paste `<ACCOUNT_ID>` into `Jenkinsfile` (`cinebook-aws-account-id`) & Helm `--set global.imageRegistry`<br>• Paste `jenkins_iam_role_arn` into `terraform/envs/prod/terraform.tfvars` (`extra_cluster_admin_role_arns`)<br>• Paste `acm_certificate_arn` into `ingress-nginx` `--set controller.service.annotations."service.beta.kubernetes.io/aws-load-balancer-ssl-cert"` |
+| **2. Deploy DB (`postgres`, `redis`, `rabbitmq`)** | • Local Compose DNS: `postgres:5432`, `redis:6379`, `rabbitmq:5672`<br>• K8s Service DNS (`kubectl get svc -n cinebook-dev`): `cinebook-postgres-postgresql:5432`, `cinebook-redis-master:6379`, `cinebook-rabbitmq:5672` *(or external RDS endpoint)* | • **Local:** `.env` (`POSTGRES_*`, `RABBITMQ_*`) -> auto-wired into `docker-compose.yml` (`DATABASE_URL`, `REDIS_URL`, `RABBITMQ_URL`)<br>• **K8s Dev:** `helm upgrade --set-string secrets.databaseUrl=...` (or `helm/cinebook/values.yaml`)<br>• **K8s Prod:** `kubectl create secret generic cinebook-prod-secrets --from-literal=DATABASE_URL=...`<br>• **Jenkins:** Credentials `cinebook-dev-database-url` & `cinebook-dev-rabbitmq-url`<br>• *(Backend code reads `process.env.DATABASE_URL` in `services/<svc>/src/config/app.config.js` — no code change needed)* |
+| **3. Deploy Backend (`api-gateway` + 8 services)** | • Local Compose DNS: `auth:3000` .. `payment:3000` & `api-gateway:3000`<br>• K8s Service DNS: `<release>-auth:3000` .. `<release>-api-gateway:3000` | • **Backend -> Gateway:** `docker-compose.yml` (`AUTH_URL`–`PAYMENT_URL`) or `helm/cinebook/templates/configmap.yaml`<br>• **Gateway -> Frontend:** `API_GATEWAY_HOST` (`api-gateway:3000` in Compose / `<release>-api-gateway:3000` in `configmap.yaml`) consumed by `services/frontend/nginx.conf` (`proxy_pass http://${API_GATEWAY_HOST};`) & `helm/cinebook/templates/ingress.yaml` (`/api/*`) |
+| **4. Deploy Frontend + Ingress** | • Local URL: `http://localhost:8080`<br>• K8s LoadBalancer DNS: `kubectl get svc -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'` | • Paste your domain (`cinebook.yourdomain.com`) into `helm/cinebook/values-prod.yaml` (`ingress.host`) and create a DNS CNAME/Alias pointing that domain to the generated AWS LoadBalancer hostname |
+
 

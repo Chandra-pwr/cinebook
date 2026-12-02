@@ -122,6 +122,12 @@ services:
       SEAT_LOCK_URL: http://seat-lock:3000
       PAYMENT_URL: http://payment:3000
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-cinebook_mq}:${RABBITMQ_PASSWORD:-<RABBITMQ_PASSWORD>}@rabbitmq:5672
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
     depends_on:
       postgres:
         condition: service_healthy

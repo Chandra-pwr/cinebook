@@ -15,6 +15,11 @@ secrets:
   databaseUrl: "postgres://cinebook_app:<POSTGRES_PASSWORD>@cinebook-postgres:5432/cinebook"
   rabbitmqUrl: "amqp://cinebook_mq:<RABBITMQ_PASSWORD>@cinebook-rabbitmq:5672"
   jwtSecret: "<JWT_SECRET>"
+  smtpHost: ""
+  smtpPort: "587"
+  smtpUser: ""
+  smtpPass: ""
+  smtpFrom: "no-reply@cinebook.local"
 
 ingress:
   enabled: true

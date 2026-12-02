@@ -1,0 +1,92 @@
+global:
+  environment: dev
+  imageRegistry: "<ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com"
+  imageTag: "latest"
+  commonConfigMap: true
+  # Set existingSecret in production (e.g., managed via External Secrets / kubectl create secret)
+  existingSecret: ""
+
+config:
+  redisUrl: "redis://cinebook-redis-master:6379"
+
+secrets:
+  # Keep placeholders here; pass real values via --set-string or pre-created existingSecret
+  create: true
+  databaseUrl: "postgres://cinebook_app:<POSTGRES_PASSWORD>@cinebook-postgres:5432/cinebook"
+  rabbitmqUrl: "amqp://cinebook_mq:<RABBITMQ_PASSWORD>@cinebook-rabbitmq:5672"
+  jwtSecret: "<JWT_SECRET>"
+
+ingress:
+  enabled: true
+  className: nginx
+  host: cinebook.local
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "4m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "60"
+  tls: []
+
+frontend:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+api-gateway:
+  replicaCount: 1
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 300m
+      memory: 256Mi
+
+auth:
+  replicaCount: 1
+
+user:
+  replicaCount: 1
+
+movie:
+  replicaCount: 1
+
+theatre:
+  replicaCount: 1
+
+show:
+  replicaCount: 1
+
+seat-lock:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60
+  resources:
+    requests:
+      cpu: 150m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+booking:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60
+  resources:
+    requests:
+      cpu: 150m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+payment:
+  replicaCount: 1

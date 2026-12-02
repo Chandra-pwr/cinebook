@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ printf "%s-common-config" .Release.Name }}
+  labels:
+    app.kubernetes.io/instance: {{ .Release.Name }}
+    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    app.kubernetes.io/part-of: cinebook
+data:
+  PORT: "3000"
+  NODE_ENV: {{ .Values.global.environment | default "dev" | quote }}
+  AUTH_URL: {{ printf "http://%s-auth:3000" .Release.Name | quote }}
+  USER_URL: {{ printf "http://%s-user:3000" .Release.Name | quote }}
+  MOVIE_URL: {{ printf "http://%s-movie:3000" .Release.Name | quote }}
+  THEATRE_URL: {{ printf "http://%s-theatre:3000" .Release.Name | quote }}
+  SHOW_URL: {{ printf "http://%s-show:3000" .Release.Name | quote }}
+  SEAT_LOCK_URL: {{ printf "http://%s-seat-lock:3000" .Release.Name | quote }}
+  BOOKING_URL: {{ printf "http://%s-booking:3000" .Release.Name | quote }}
+  PAYMENT_URL: {{ printf "http://%s-payment:3000" .Release.Name | quote }}
+  REDIS_URL: {{ .Values.config.redisUrl | quote }}

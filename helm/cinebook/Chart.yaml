@@ -1,0 +1,38 @@
+apiVersion: v2
+name: cinebook
+description: Umbrella Helm chart for CineBook 3-tier movie ticket booking microservices
+type: application
+version: 0.1.0
+appVersion: "1.0.0"
+
+dependencies:
+  - name: frontend
+    version: 0.1.0
+    repository: "file://charts/frontend"
+  - name: api-gateway
+    version: 0.1.0
+    repository: "file://charts/api-gateway"
+  - name: auth
+    version: 0.1.0
+    repository: "file://charts/auth"
+  - name: user
+    version: 0.1.0
+    repository: "file://charts/user"
+  - name: movie
+    version: 0.1.0
+    repository: "file://charts/movie"
+  - name: theatre
+    version: 0.1.0
+    repository: "file://charts/theatre"
+  - name: show
+    version: 0.1.0
+    repository: "file://charts/show"
+  - name: seat-lock
+    version: 0.1.0
+    repository: "file://charts/seat-lock"
+  - name: booking
+    version: 0.1.0
+    repository: "file://charts/booking"
+  - name: payment
+    version: 0.1.0
+    repository: "file://charts/payment"

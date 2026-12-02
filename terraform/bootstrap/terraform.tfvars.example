@@ -1,0 +1,4 @@
+aws_region        = "ap-south-1"
+state_bucket_name = "cinebook-tf-state-<ACCOUNT_ID>-ap-south-1"
+lock_table_name   = "cinebook-tf-locks"
+force_destroy     = false

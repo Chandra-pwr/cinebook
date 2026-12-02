@@ -1,0 +1,87 @@
+{
+  "uid": "cinebook-business",
+  "title": "CineBook — Business Metrics",
+  "tags": ["cinebook", "business"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Bookings Confirmed per Minute",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(cinebook_bookings_total{outcome=\"confirmed\"}[1m])) * 60",
+          "legendFormat": "Confirmed / min"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(cinebook_bookings_total{outcome=\"failed\"}[1m])) * 60",
+          "legendFormat": "Failed / min"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Seat Lock Success vs Conflict/Failure Rate",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(cinebook_seat_locks_total{outcome=\"success\"}[1m]))",
+          "legendFormat": "Lock Success / s"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(cinebook_seat_locks_total{outcome=\"conflict\"}[1m]))",
+          "legendFormat": "Lock Conflict (409) / s"
+        },
+        {
+          "refId": "C",
+          "expr": "sum(rate(cinebook_seat_locks_total{outcome=\"error\"}[1m]))",
+          "legendFormat": "Lock Error / s"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Payment Success vs Failures",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(cinebook_payments_total{outcome=\"success\"}[5m])) * 60",
+          "legendFormat": "Payments Succeeded / min"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(cinebook_payments_total{outcome=\"failed\"}[5m])) * 60",
+          "legendFormat": "Payment Failures / min"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Total Payment Failures (Last 1h)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(cinebook_payments_total{outcome=\"failed\"}[1h]))",
+          "legendFormat": "Failed Payments"
+        }
+      ]
+    }
+  ]
+}

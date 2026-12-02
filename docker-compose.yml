@@ -1,0 +1,158 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-cinebook}
+      POSTGRES_USER: ${POSTGRES_USER:-cinebook_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cinebook_app} -d ${POSTGRES_DB:-cinebook}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-cinebook_mq}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-<RABBITMQ_PASSWORD>}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth:
+    build: ./services/auth
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+      JWT_SECRET: ${JWT_SECRET:-<JWT_SECRET>}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  user:
+    build: ./services/user
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  movie:
+    build: ./services/movie
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  theatre:
+    build: ./services/theatre
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  show:
+    build: ./services/show
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seat-lock:
+    build: ./services/seat-lock
+    environment:
+      PORT: 3000
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  payment:
+    build: ./services/payment
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  booking:
+    build: ./services/booking
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-cinebook_app}:${POSTGRES_PASSWORD:-<POSTGRES_PASSWORD>}@postgres:5432/${POSTGRES_DB:-cinebook}
+      REDIS_URL: redis://redis:6379
+      SEAT_LOCK_URL: http://seat-lock:3000
+      PAYMENT_URL: http://payment:3000
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-cinebook_mq}:${RABBITMQ_PASSWORD:-<RABBITMQ_PASSWORD>}@rabbitmq:5672
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seat-lock:
+        condition: service_started
+      payment:
+        condition: service_started
+
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      AUTH_URL: http://auth:3000
+      USER_URL: http://user:3000
+      MOVIE_URL: http://movie:3000
+      THEATRE_URL: http://theatre:3000
+      SHOW_URL: http://show:3000
+      SEAT_LOCK_URL: http://seat-lock:3000
+      BOOKING_URL: http://booking:3000
+      PAYMENT_URL: http://payment:3000
+    depends_on:
+      - auth
+      - user
+      - movie
+      - theatre
+      - show
+      - seat-lock
+      - booking
+      - payment
+
+  frontend:
+    build: ./services/frontend
+    ports:
+      - "8080:8080"
+    depends_on:
+      - api-gateway
+
+volumes:
+  postgres_data:

@@ -1,0 +1,26 @@
+global:
+  environment: dev
+  imageTag: "dev"
+
+ingress:
+  host: dev.cinebook.local
+
+frontend:
+  replicaCount: 1
+
+api-gateway:
+  replicaCount: 1
+
+seat-lock:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60
+
+booking:
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 10
+    targetCPUUtilizationPercentage: 60

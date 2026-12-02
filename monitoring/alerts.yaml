@@ -1,0 +1,63 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: cinebook-alerts
+  namespace: monitoring
+  labels:
+    release: prometheus
+    app.kubernetes.io/part-of: cinebook
+spec:
+  groups:
+    - name: cinebook.rules
+      rules:
+        - alert: CineBookHighPodRestarts
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"cinebook-.*"}[10m]) > 3
+          for: 1m
+          labels:
+            severity: warning
+            service: "{{ $labels.pod }}"
+          annotations:
+            summary: "Pod {{ $labels.pod }} restarting frequently"
+            description: "Pod {{ $labels.pod }} in namespace {{ $labels.namespace }} restarted more than 3 times in the last 10 minutes."
+
+        - alert: CineBookHigh5xxErrorRate
+          expr: |
+            (
+              sum by (service) (rate(http_requests_total{status=~"5.."}[5m]))
+              /
+              clamp_min(sum by (service) (rate(http_requests_total[5m])), 1e-9)
+            ) > 0.05
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "High 5xx error rate on {{ $labels.service }}"
+            description: "Service {{ $labels.service }} has a 5xx error rate above 5% over the last 5 minutes."
+
+        - alert: CineBookHighP95Latency
+          expr: |
+            histogram_quantile(
+              0.95,
+              sum by (le, service) (rate(http_request_duration_seconds_bucket[5m]))
+            ) > 0.5
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "High p95 latency on {{ $labels.service }}"
+            description: "95th percentile HTTP request latency on {{ $labels.service }} exceeded 500ms."
+
+        - alert: CineBookSeatLockHighCPU
+          expr: |
+            (
+              sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~"cinebook-.*", pod=~".*seat-lock.*", container!=""}[5m]))
+              /
+              sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~"cinebook-.*", pod=~".*seat-lock.*", resource="cpu"})
+            ) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+            service: seat-lock
+          annotations:
+            summary: "seat-lock CPU usage above 80% ({{ $labels.pod }})"
+            description: "Pod {{ $labels.pod }} in {{ $labels.namespace }} has used >80% of its CPU limit for 5 minutes."

@@ -1,0 +1,106 @@
+variable "aws_region" {
+  description = "AWS region for CineBook dev infrastructure"
+  type        = string
+  default     = "ap-south-1"
+}
+
+variable "project_name" {
+  description = "Project name prefix"
+  type        = string
+  default     = "cinebook"
+}
+
+variable "environment" {
+  description = "Environment name"
+  type        = string
+  default     = "dev"
+}
+
+variable "vpc_cidr" {
+  description = "CIDR block for the dev VPC"
+  type        = string
+  default     = "10.0.0.0/16"
+}
+
+variable "azs" {
+  description = "Availability Zones in ap-south-1"
+  type        = list(string)
+  default     = ["ap-south-1a", "ap-south-1b"]
+}
+
+variable "public_subnet_cidrs" {
+  description = "Public subnet CIDRs"
+  type        = list(string)
+  default     = ["10.0.1.0/24", "10.0.2.0/24"]
+}
+
+variable "private_subnet_cidrs" {
+  description = "Private subnet CIDRs"
+  type        = list(string)
+  default     = ["10.0.11.0/24", "10.0.12.0/24"]
+}
+
+variable "single_nat_gateway" {
+  description = "Use single NAT Gateway in dev to minimize AWS cost"
+  type        = bool
+  default     = true
+}
+
+variable "cluster_version" {
+  description = "EKS Kubernetes version"
+  type        = string
+  default     = "1.30"
+}
+
+variable "node_instance_types" {
+  description = "EC2 instance types for EKS worker nodes"
+  type        = list(string)
+  default     = ["t3.medium"]
+}
+
+variable "node_capacity_type" {
+  description = "EKS node capacity type (SPOT or ON_DEMAND)"
+  type        = string
+  default     = "SPOT"
+}
+
+variable "node_desired_size" {
+  description = "Desired EKS worker node count"
+  type        = number
+  default     = 2
+}
+
+variable "node_min_size" {
+  description = "Minimum EKS worker node count"
+  type        = number
+  default     = 2
+}
+
+variable "node_max_size" {
+  description = "Maximum EKS worker node count"
+  type        = number
+  default     = 4
+}
+
+variable "services" {
+  description = "List of CineBook microservices for ECR repository provisioning"
+  type        = list(string)
+  default = [
+    "frontend",
+    "api-gateway",
+    "auth",
+    "user",
+    "movie",
+    "theatre",
+    "show",
+    "seat-lock",
+    "booking",
+    "payment",
+  ]
+}
+
+variable "extra_tags" {
+  description = "Additional resource tags"
+  type        = map(string)
+  default     = {}
+}

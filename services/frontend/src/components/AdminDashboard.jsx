@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import cloudblitzLogo from '../assets/cloudblitz-logo.jpg';
 
 const CHART_COLORS = ['#f84464', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6'];
 
@@ -166,6 +167,8 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
   const [bookings, setBookings] = useState([]);
   const [users, setUsers] = useState([]);
   const [events, setEvents] = useState([]);
+  const [emails, setEmails] = useState([]);
+  const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [health, setHealth] = useState(null);
   const [healthLatencyMs, setHealthLatencyMs] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(true);
@@ -182,6 +185,13 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
       fetch('/api/shows').then((r) => r.json()).then((d) => setShows(d.shows || [])).catch(() => {}),
       fetch('/api/bookings').then((r) => r.json()).then((d) => setBookings(d.bookings || [])).catch(() => {}),
       fetch('/api/bookings/events').then((r) => r.json()).then((d) => setEvents(d.events || [])).catch(() => {}),
+      fetch('/api/bookings/emails')
+        .then((r) => r.json())
+        .then((d) => {
+          setEmails(d.emails || []);
+          setSmtpConfigured(Boolean(d.smtpConfigured));
+        })
+        .catch(() => {}),
       fetch('/api/users').then((r) => r.json()).then((d) => setUsers(d.users || [])).catch(() => {}),
       fetch('/api/services/health')
         .then((r) => r.json())
@@ -323,6 +333,12 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
     <div className="cb-admin-shell">
       <aside className="cb-admin-sidebar">
         <div style={{ padding: '4px 6px 14px', borderBottom: '1px solid rgba(255,255,255,0.1)', marginBottom: 12 }}>
+          <img
+            src={cloudblitzLogo}
+            alt="Cloudblitz Institute"
+            className="cb-institute-logo"
+            style={{ marginBottom: 12, height: 68 }}
+          />
           <div style={{ fontSize: 10, letterSpacing: 1.5, color: '#fda4af', fontWeight: 800 }}>ADMIN CONSOLE</div>
           <div style={{ fontSize: 16, fontWeight: 800, marginTop: 2 }}>{user.name}</div>
           <div style={{ fontSize: 11, color: '#94a3b8' }}>{user.email}</div>
@@ -461,41 +477,104 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
         )}
 
         {tab === 'overview' && (
-          <div className="cb-card" style={{ marginTop: 16 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-              <div>
-                <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>EVENT-DRIVEN STREAM (RABBITMQ)</div>
-                <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>Recent Consumed <code>booking.confirmed</code> Events</h3>
+          <div className="cb-charts-grid" style={{ marginTop: 16 }}>
+            <div className="cb-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>EVENT-DRIVEN STREAM (RABBITMQ)</div>
+                  <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>Recent Consumed <code>booking.confirmed</code> Events</h3>
+                </div>
+                <span style={{ fontSize: 11, background: '#e0f2fe', color: '#0369a1', padding: '3px 9px', borderRadius: 999, fontWeight: 700 }}>
+                  {events.length} Processed
+                </span>
               </div>
-              <span style={{ fontSize: 11, background: '#e0f2fe', color: '#0369a1', padding: '3px 9px', borderRadius: 999, fontWeight: 700 }}>
-                {events.length} Processed
-              </span>
+              {events.length === 0 ? (
+                <div style={{ fontSize: 13, color: '#64748b' }}>No new events consumed in this session yet — confirm a ticket to see live RabbitMQ dispatch!</div>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {events.slice(0, 6).map((ev, i) => (
+                    <div
+                      key={`${ev.bookingRef}-${i}`}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: '#f8fafc',
+                        fontSize: 12,
+                      }}
+                    >
+                      <span>
+                        <strong style={{ color: '#16a34a' }}>● {ev.event}</strong> • <strong>{ev.bookingRef}</strong> • Show #{ev.showId} Seat <strong>{ev.seatId}</strong> ({ev.userId})
+                      </span>
+                      <span style={{ color: '#64748b' }}>{new Date(ev.consumedAt || ev.timestamp).toLocaleTimeString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            {events.length === 0 ? (
-              <div style={{ fontSize: 13, color: '#64748b' }}>No new events consumed in this session yet — confirm a ticket to see live RabbitMQ dispatch!</div>
-            ) : (
-              <div style={{ display: 'grid', gap: 8 }}>
-                {events.slice(0, 6).map((ev, i) => (
-                  <div
-                    key={`${ev.bookingRef}-${i}`}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      background: '#f8fafc',
-                      fontSize: 12,
-                    }}
-                  >
-                    <span>
-                      <strong style={{ color: '#16a34a' }}>● {ev.event}</strong> • <strong>{ev.bookingRef}</strong> • Show #{ev.showId} Seat <strong>{ev.seatId}</strong> ({ev.userId})
-                    </span>
-                    <span style={{ color: '#64748b' }}>{new Date(ev.consumedAt || ev.timestamp).toLocaleTimeString()}</span>
-                  </div>
-                ))}
+
+            <div className="cb-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>E-TICKET EMAIL DISPATCH</div>
+                  <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>Email Notification Outbox</h3>
+                </div>
+                <span
+                  style={{
+                    fontSize: 11,
+                    background: smtpConfigured ? '#dcfce7' : '#fef3c7',
+                    color: smtpConfigured ? '#166534' : '#92400e',
+                    padding: '3px 9px',
+                    borderRadius: 999,
+                    fontWeight: 700,
+                  }}
+                >
+                  {smtpConfigured ? 'SMTP Live' : 'Preview Outbox'}
+                </span>
               </div>
-            )}
+              {emails.length === 0 ? (
+                <div style={{ fontSize: 13, color: '#64748b' }}>
+                  No ticket emails dispatched yet. Book a ticket to trigger an automated confirmation email!
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {emails.slice(0, 6).map((em) => (
+                    <div
+                      key={em.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: '#f8fafc',
+                        fontSize: 12,
+                      }}
+                    >
+                      <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <strong>{em.to_email}</strong> • {em.booking_ref}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 700,
+                          padding: '2px 7px',
+                          borderRadius: 999,
+                          background: em.delivery_status === 'SENT' ? '#dcfce7' : em.delivery_status === 'FAILED' ? '#fee2e2' : '#e0f2fe',
+                          color: em.delivery_status === 'SENT' ? '#166534' : em.delivery_status === 'FAILED' ? '#b91c1c' : '#0369a1',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {em.delivery_status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

@@ -65,10 +65,11 @@ booking (POST /bookings)
 RabbitMQ ("booking.confirmed" queue)
    ▼
 booking consumer (startConsumer)
-   │ Consumes queue events into bounded in-memory telemetry buffer (latest 30)
-   │ Exposed via GET /api/bookings/events (admin/ops visibility)
+   │ 1. Consumes queue events into bounded in-memory telemetry buffer (latest 30)
+   │ 2. Persists user ticket alert into PostgreSQL "notifications" table
+   │ 3. Pushes real-time SSE "notification" event to connected user streams
    ▼
-AdminDashboard ("Recent Consumed booking.confirmed Events" feed)
+AdminDashboard ("Recent Consumed booking.confirmed Events") & User Bell UI (🔔)
 ```
 
 ---
@@ -82,6 +83,7 @@ AdminDashboard ("Recent Consumed booking.confirmed Events" feed)
 | `/api/seats/stream/:showId` | `seat-lock` | Public SSE stream | Live `seat-update` push events |
 | `/api/seats/lock`, `/api/seats/confirm` | `seat-lock` | Authenticated | Atomic `SET NX EX 300` holds & confirm notifications |
 | `/api/bookings`, `/api/bookings/user/:id` | `booking` | Authenticated | Checkout workflow & ticket history |
+| `/api/bookings/notifications/*` | `booking` | Authenticated | Ticket alerts (`GET /:userId`, `PATCH /:userId/read`, SSE `stream/:userId`) |
 | `/api/bookings/events` | `booking` | Admin dashboard | Recent consumed RabbitMQ `booking.confirmed` events |
 | `/health`, `/metrics` | All 10 services | Cluster internal | Kubernetes readiness/liveness + Prometheus scraping |
 

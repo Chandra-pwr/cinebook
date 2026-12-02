@@ -45,11 +45,41 @@ body {
 .cb-brand {
   display: flex;
   align-items: center;
+  gap: 10px;
   font-size: 23px;
   font-weight: 800;
   text-decoration: none;
   letter-spacing: -0.6px;
   color: var(--ink);
+}
+
+.cb-institute-logo {
+  height: 58px;
+  width: auto;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 2px;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 3px 10px rgba(15, 23, 42, 0.08);
+  display: block;
+}
+
+.cb-institute-logo-lg {
+  height: 78px;
+  padding: 3px;
+  border-radius: 12px;
+}
+
+.cb-institute-logo-sm {
+  height: 44px;
+  padding: 2px;
+}
+
+.cb-brand-divider {
+  width: 1px;
+  height: 38px;
+  background: #cbd5e1;
 }
 
 .cb-brand-badge {
@@ -1083,4 +1113,144 @@ body {
   background: #f8fafc;
   color: #475569;
   font-weight: 700;
+}
+
+.cb-notif-wrap {
+  position: relative;
+}
+
+.cb-notif-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.cb-notif-btn:hover {
+  border-color: #f84464;
+  transform: translateY(-1px);
+}
+
+.cb-notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #f84464;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(248, 68, 100, 0.45);
+}
+
+.cb-notif-popover {
+  position: absolute;
+  top: 44px;
+  right: 0;
+  width: 330px;
+  max-width: 90vw;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.18);
+  z-index: 80;
+  overflow: hidden;
+}
+
+.cb-notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  font-size: 13px;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.cb-notif-mark {
+  background: none;
+  border: none;
+  color: #f84464;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cb-notif-list {
+  max-height: 320px;
+  overflow-y: auto;
+}
+
+.cb-notif-empty {
+  padding: 20px 14px;
+  font-size: 12.5px;
+  color: #64748b;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.cb-notif-item {
+  width: 100%;
+  text-align: left;
+  background: #ffffff;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  padding: 11px 14px;
+  cursor: pointer;
+  display: block;
+  transition: background 0.15s ease;
+}
+
+.cb-notif-item:hover {
+  background: #f8fafc;
+}
+
+.cb-notif-item.unread {
+  background: #fff5f7;
+}
+
+.cb-notif-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.cb-notif-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #f84464;
+  flex-shrink: 0;
+}
+
+.cb-notif-msg {
+  margin-top: 3px;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.4;
+}
+
+.cb-notif-time {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #94a3b8;
 }

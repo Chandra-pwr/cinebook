@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import cloudblitzLogo from './assets/cloudblitz-logo.jpg';
 import { AdminDashboardView } from './components/AdminDashboard.jsx';
 import { HeroRewardsArt, MoviePosterCard, SIDE_POSTER_IMAGES, TicketQrSvg } from './components/PosterArt.jsx';
 
@@ -104,19 +105,22 @@ function AuthGlassModal({ initialMode = 'signin', initialRole = 'user', onClose,
     <div className="cb-glass-backdrop" onClick={onClose}>
       <div className="cb-glass-modal" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <div>
-            <div style={{ fontSize: 11, letterSpacing: 1.5, opacity: 0.78, fontWeight: 700 }}>
-              {role === 'admin' ? 'CINEBOOK ADMIN PORTAL' : 'CINEBOOK ACCOUNT'}
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <img src={cloudblitzLogo} alt="Cloudblitz Institute" className="cb-institute-logo cb-institute-logo-lg" />
+            <div>
+              <div style={{ fontSize: 11, letterSpacing: 1.5, opacity: 0.78, fontWeight: 700 }}>
+                {role === 'admin' ? 'CLOUDBLITZ • ADMIN PORTAL' : 'CLOUDBLITZ • CINEBOOK'}
+              </div>
+              <h2 style={{ margin: '4px 0 0', fontSize: 22 }}>
+                {mode === 'signup'
+                  ? role === 'admin'
+                    ? 'Create Admin Account'
+                    : 'Create User Account'
+                  : role === 'admin'
+                    ? 'Admin Sign In'
+                    : 'User Sign In'}
+              </h2>
             </div>
-            <h2 style={{ margin: '4px 0 0', fontSize: 22 }}>
-              {mode === 'signup'
-                ? role === 'admin'
-                  ? 'Create Admin Account'
-                  : 'Create User Account'
-                : role === 'admin'
-                  ? 'Admin Sign In'
-                  : 'User Sign In'}
-            </h2>
           </div>
           <button
             onClick={onClose}
@@ -726,6 +730,7 @@ function ShowsBookingView({ user, movies, city, selectedMovieId, search, notify,
           showId: selectedShow.id,
           seatId: selectedSeatObj.seatId,
           userId: activeUserId,
+          userEmail: user?.email || '',
           amount: totalAmount,
           method: paymentMethod,
         }),
@@ -1034,15 +1039,29 @@ function TheatresView({ city, onNavigate }) {
 
 function BookingsView({ user, onRequireAuth }) {
   const [bookings, setBookings] = useState([]);
+  const [emailsByRef, setEmailsByRef] = useState({});
+  const [previewEmail, setPreviewEmail] = useState(null);
 
   useEffect(() => {
     if (!user?.email) {
       setBookings([]);
+      setEmailsByRef({});
       return;
     }
-    fetch(`/api/bookings/${encodeURIComponent(user.email)}`)
+    const key = encodeURIComponent(user.email);
+    fetch(`/api/bookings/${key}`)
       .then((r) => r.json())
       .then((d) => setBookings(d.bookings || []));
+    fetch(`/api/bookings/emails/${key}`)
+      .then((r) => r.json())
+      .then((d) => {
+        const map = {};
+        for (const em of d.emails || []) {
+          if (em.booking_ref) map[em.booking_ref] = em;
+        }
+        setEmailsByRef(map);
+      })
+      .catch(() => {});
   }, [user]);
 
   if (!user) {
@@ -1066,26 +1085,62 @@ function BookingsView({ user, onRequireAuth }) {
         <div className="cb-card">No tickets booked yet. Pick a movie from Home to reserve your seats!</div>
       ) : (
         <div style={{ display: 'grid', gap: 14 }}>
-          {bookings.map((b) => (
-            <div key={b.id} className="cb-ticket">
-              <div className="cb-ticket-main">
-                <span style={{ background: '#dcfce7', color: '#166534', padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 }}>
-                  {b.status}
-                </span>
-                <h3 style={{ margin: '8px 0 4px' }}>{b.booking_ref}</h3>
-                <div style={{ fontSize: 14, color: '#475569' }}>
-                  Seat <strong>{b.seat_id}</strong> • Paid INR {b.amount}
+          {bookings.map((b) => {
+            const emailInfo = emailsByRef[b.booking_ref];
+            return (
+              <div key={b.id} className="cb-ticket">
+                <div className="cb-ticket-main">
+                  <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span style={{ background: '#dcfce7', color: '#166534', padding: '3px 10px', borderRadius: 999, fontSize: 11, fontWeight: 700 }}>
+                      {b.status}
+                    </span>
+                    {emailInfo && (
+                      <button
+                        type="button"
+                        className="cb-btn-outline"
+                        style={{ padding: '2px 9px', fontSize: 11 }}
+                        onClick={() => setPreviewEmail(emailInfo)}
+                      >
+                        📧 {emailInfo.delivery_status === 'SENT' ? 'Emailed' : 'View Ticket Email'}
+                      </button>
+                    )}
+                  </div>
+                  <h3 style={{ margin: '8px 0 4px' }}>{b.booking_ref}</h3>
+                  <div style={{ fontSize: 14, color: '#475569' }}>
+                    Seat <strong>{b.seat_id}</strong> • Paid INR {b.amount}
+                  </div>
+                  <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
+                    Booked on {new Date(b.created_at).toLocaleString()}
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 4 }}>
-                  Booked on {new Date(b.created_at).toLocaleString()}
+                <div className="cb-ticket-stub">
+                  <TicketQrSvg code={b.booking_ref} />
+                  <span style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>SCAN AT ENTRY</span>
                 </div>
               </div>
-              <div className="cb-ticket-stub">
-                <TicketQrSvg code={b.booking_ref} />
-                <span style={{ fontSize: 11, fontWeight: 700, color: '#475569' }}>SCAN AT ENTRY</span>
+            );
+          })}
+        </div>
+      )}
+      {previewEmail && (
+        <div className="cb-modal-backdrop" onClick={() => setPreviewEmail(null)}>
+          <div className="cb-modal" style={{ maxWidth: 620 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b' }}>
+                  TO: {previewEmail.to_email} • STATUS: {previewEmail.delivery_status}
+                </div>
+                <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>{previewEmail.subject}</h3>
               </div>
+              <button className="cb-btn-outline" onClick={() => setPreviewEmail(null)}>
+                Close
+              </button>
             </div>
-          ))}
+            <div
+              style={{ border: '1px solid #e2e8f0', borderRadius: 10, padding: 10, background: '#f8fafc', maxHeight: '65vh', overflowY: 'auto' }}
+              dangerouslySetInnerHTML={{ __html: previewEmail.html_body }}
+            />
+          </div>
         </div>
       )}
     </div>
@@ -1110,14 +1165,79 @@ export default function App() {
   const [movies, setMovies] = useState([]);
   const [selectedMovieId, setSelectedMovieId] = useState(null);
   const [toast, setToast] = useState(null);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
 
   function notify(message, type = 'info') {
     setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 4000);
   }
 
   function loadMovies() {
     fetch('/api/movies').then((r) => r.json()).then((d) => setMovies(d.movies || [])).catch(() => {});
+  }
+
+  const notifUserKey = user?.email || (user?.id ? String(user.id) : '');
+
+  useEffect(() => {
+    if (!notifUserKey) {
+      setNotifications([]);
+      setUnreadCount(0);
+      setNotifOpen(false);
+      return undefined;
+    }
+
+    const encodedId = encodeURIComponent(notifUserKey);
+    fetch(`/api/bookings/notifications/${encodedId}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (Array.isArray(d.notifications)) {
+          setNotifications(d.notifications);
+          setUnreadCount(Number(d.unreadCount || 0));
+        }
+      })
+      .catch(() => {});
+
+    const es = new EventSource(`/api/bookings/notifications/stream/${encodedId}`);
+    es.addEventListener('notification', (ev) => {
+      try {
+        const item = JSON.parse(ev.data);
+        setNotifications((prev) => {
+          if (prev.some((n) => n.id === item.id)) return prev;
+          return [item, ...prev].slice(0, 30);
+        });
+        setUnreadCount((c) => c + 1);
+        notify(`🎟️ ${item.title} — ${item.message}`, 'success');
+      } catch {
+        // ignore malformed notification frames
+      }
+    });
+
+    return () => es.close();
+  }, [notifUserKey]);
+
+  function markNotificationsRead(notificationId = null) {
+    if (!notifUserKey) return;
+    fetch(`/api/bookings/notifications/${encodeURIComponent(notifUserKey)}/read`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(notificationId ? { notificationId } : {}),
+    })
+      .then((r) => r.json())
+      .then((d) => {
+        setUnreadCount(Number(d.unreadCount || 0));
+        setNotifications((prev) =>
+          prev.map((n) => (!notificationId || n.id === notificationId ? { ...n, is_read: true } : n))
+        );
+      })
+      .catch(() => {});
+  }
+
+  function openNotificationItem(item) {
+    if (!item.is_read) markNotificationsRead(item.id);
+    setNotifOpen(false);
+    navigate('/bookings');
   }
 
   useEffect(() => {
@@ -1181,7 +1301,11 @@ export default function App() {
       <header className="cb-header">
         <div className="cb-header-top">
           <a href="/" onClick={(e) => { e.preventDefault(); setSelectedMovieId(null); navigate('/'); }} className="cb-brand">
-            cine<span className="cb-brand-badge">book</span>
+            <img src={cloudblitzLogo} alt="Cloudblitz" className="cb-institute-logo" />
+            <span className="cb-brand-divider" />
+            <span>
+              cine<span className="cb-brand-badge">book</span>
+            </span>
           </a>
 
           <div className="cb-search-wrap">
@@ -1202,6 +1326,59 @@ export default function App() {
             </select>
             {user ? (
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <div className="cb-notif-wrap">
+                  <button
+                    className="cb-notif-btn"
+                    title="Booking Notifications"
+                    aria-label="Booking Notifications"
+                    onClick={() => setNotifOpen((prev) => !prev)}
+                  >
+                    🔔
+                    {unreadCount > 0 && <span className="cb-notif-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+                  </button>
+                  {notifOpen && (
+                    <div className="cb-notif-popover">
+                      <div className="cb-notif-head">
+                        <span>Booking Notifications</span>
+                        {unreadCount > 0 && (
+                          <button className="cb-notif-mark" onClick={() => markNotificationsRead()}>
+                            Mark all read
+                          </button>
+                        )}
+                      </div>
+                      <div className="cb-notif-list">
+                        {notifications.length === 0 ? (
+                          <div className="cb-notif-empty">
+                            No ticket alerts yet. Book a show to receive instant confirmation notifications!
+                          </div>
+                        ) : (
+                          notifications.map((n) => (
+                            <button
+                              key={n.id}
+                              type="button"
+                              className={`cb-notif-item ${n.is_read ? '' : 'unread'}`}
+                              onClick={() => openNotificationItem(n)}
+                            >
+                              <div className="cb-notif-title">
+                                <span>{n.title}</span>
+                                {!n.is_read && <span className="cb-notif-dot" />}
+                              </div>
+                              <div className="cb-notif-msg">{n.message}</div>
+                              <div className="cb-notif-time">
+                                {new Date(n.created_at).toLocaleString([], {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </div>
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
                 <span style={{ fontSize: 13, fontWeight: 700, color: '#1f2533' }}>
                   Hi, {user.name.split(' ')[0]}
                 </span>
@@ -1286,7 +1463,12 @@ export default function App() {
       )}
 
       <footer className="cb-footer">
-        <strong>CineBook</strong> • Book Movie Tickets, Cinemas &amp; Live Showtimes
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+          <img src={cloudblitzLogo} alt="Cloudblitz Institute" className="cb-institute-logo cb-institute-logo-sm" />
+          <span>
+            <strong>CineBook</strong> • Powered by <strong>Cloudblitz Institute</strong>
+          </span>
+        </div>
       </footer>
 
       {authModal && (

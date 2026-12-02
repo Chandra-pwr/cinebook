@@ -17,6 +17,11 @@ pipeline {
             defaultValue: false,
             description: 'Force build/scan/push for all 10 microservices'
         )
+        string(
+            name: 'PROD_CLUSTER_NAME',
+            defaultValue: 'cinebook-dev-eks',
+            description: 'EKS cluster hosting cinebook-prod (change to cinebook-prod-eks if separate)'
+        )
     }
 
     environment {
@@ -24,7 +29,7 @@ pipeline {
         AWS_ACCOUNT_ID      = credentials('cinebook-aws-account-id') // Replace Jenkins credential ID or set <ACCOUNT_ID>
         ECR_REGISTRY        = "${AWS_ACCOUNT_ID}.dkr.ecr.${AWS_REGION}.amazonaws.com"
         EKS_CLUSTER_DEV     = 'cinebook-dev-eks'
-        EKS_CLUSTER_PROD    = 'cinebook-prod-eks'
+        EKS_CLUSTER_PROD    = "${params.PROD_CLUSTER_NAME}"
         DEV_NAMESPACE       = 'cinebook-dev'
         PROD_NAMESPACE      = 'cinebook-prod'
         TRIVY_SEVERITY      = 'HIGH,CRITICAL'
@@ -168,16 +173,29 @@ pipeline {
 
                         sh """
                             aws eks update-kubeconfig --region ${env.AWS_REGION} --name ${env.EKS_CLUSTER_DEV}
-                            helm upgrade --install cinebook helm/cinebook \
-                              --namespace ${env.DEV_NAMESPACE} \
-                              --create-namespace \
-                              -f helm/cinebook/values-dev.yaml \
-                              ${overrideArgs} \
-                              --set-string secrets.databaseUrl="\$DEV_DATABASE_URL" \
-                              --set-string secrets.rabbitmqUrl="\$DEV_RABBITMQ_URL" \
-                              --set-string secrets.jwtSecret="\$DEV_JWT_SECRET" \
-                              --atomic \
-                              --timeout 5m
+                            if helm status cinebook -n ${env.DEV_NAMESPACE} >/dev/null 2>&1 && [ "${params.BUILD_ALL}" != "true" ]; then
+                              helm upgrade cinebook helm/cinebook \
+                                --namespace ${env.DEV_NAMESPACE} \
+                                --reuse-values \
+                                ${overrideArgs} \
+                                --set-string secrets.databaseUrl="\$DEV_DATABASE_URL" \
+                                --set-string secrets.rabbitmqUrl="\$DEV_RABBITMQ_URL" \
+                                --set-string secrets.jwtSecret="\$DEV_JWT_SECRET" \
+                                --atomic \
+                                --timeout 5m
+                            else
+                              helm upgrade --install cinebook helm/cinebook \
+                                --namespace ${env.DEV_NAMESPACE} \
+                                --create-namespace \
+                                -f helm/cinebook/values-dev.yaml \
+                                --set global.imageTag=${env.IMAGE_TAG} \
+                                ${overrideArgs} \
+                                --set-string secrets.databaseUrl="\$DEV_DATABASE_URL" \
+                                --set-string secrets.rabbitmqUrl="\$DEV_RABBITMQ_URL" \
+                                --set-string secrets.jwtSecret="\$DEV_JWT_SECRET" \
+                                --atomic \
+                                --timeout 5m
+                            fi
                         """
                     }
                 }
@@ -234,13 +252,23 @@ pipeline {
 
                         sh """
                             aws eks update-kubeconfig --region ${env.AWS_REGION} --name ${env.EKS_CLUSTER_PROD}
-                            helm upgrade --install cinebook helm/cinebook \
-                              --namespace ${env.PROD_NAMESPACE} \
-                              --create-namespace \
-                              -f helm/cinebook/values-prod.yaml \
-                              ${overrideArgs} \
-                              --atomic \
-                              --timeout 5m
+                            if helm status cinebook -n ${env.PROD_NAMESPACE} >/dev/null 2>&1 && [ "${params.BUILD_ALL}" != "true" ]; then
+                              helm upgrade cinebook helm/cinebook \
+                                --namespace ${env.PROD_NAMESPACE} \
+                                --reuse-values \
+                                ${overrideArgs} \
+                                --atomic \
+                                --timeout 5m
+                            else
+                              helm upgrade --install cinebook helm/cinebook \
+                                --namespace ${env.PROD_NAMESPACE} \
+                                --create-namespace \
+                                -f helm/cinebook/values-prod.yaml \
+                                --set global.imageTag=${env.IMAGE_TAG} \
+                                ${overrideArgs} \
+                                --atomic \
+                                --timeout 5m
+                            fi
                             kubectl rollout status deployment/cinebook-api-gateway -n ${env.PROD_NAMESPACE} --timeout=120s
                         """
                     }

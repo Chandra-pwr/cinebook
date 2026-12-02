@@ -1,0 +1,6 @@
+# Copy to backend.hcl (git-ignored) and initialize with:
+# terraform init -backend-config=backend.hcl
+bucket         = "<TF_STATE_BUCKET>"
+dynamodb_table = "<TF_LOCK_TABLE>"
+region         = "ap-south-1"
+encrypt        = true

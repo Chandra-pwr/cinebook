@@ -50,9 +50,9 @@ spec:
         - alert: CineBookSeatLockHighCPU
           expr: |
             (
-              sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~"cinebook-.*", pod=~".*seat-lock.*", container!=""}[5m]))
+              sum by (pod, namespace) (rate(container_cpu_usage_seconds_total{namespace=~"cinebook-.*", pod=~".*seat-lock.*", container="seat-lock"}[5m]))
               /
-              sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~"cinebook-.*", pod=~".*seat-lock.*", resource="cpu"})
+              sum by (pod, namespace) (kube_pod_container_resource_limits{namespace=~"cinebook-.*", pod=~".*seat-lock.*", container="seat-lock", resource="cpu"})
             ) > 0.8
           for: 5m
           labels:

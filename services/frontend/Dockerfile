@@ -9,7 +9,8 @@ RUN npm run build
 
 # Stage 2: Serve with non-root NGINX
 FROM nginxinc/nginx-unprivileged:1.27-alpine AS runner
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+ENV API_GATEWAY_HOST=api-gateway:3000
+COPY nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=builder /app/dist /usr/share/nginx/html
 USER 101
 EXPOSE 8080

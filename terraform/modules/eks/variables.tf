@@ -77,6 +77,18 @@ variable "endpoint_public_access" {
   default     = true
 }
 
+variable "enable_ebs_csi_driver" {
+  description = "Provision AWS EBS CSI Driver EKS addon and IRSA IAM role for persistent volumes"
+  type        = bool
+  default     = true
+}
+
+variable "cluster_admin_role_arns" {
+  description = "List of IAM role ARNs (e.g., Jenkins CI/CD EC2 role) granted AmazonEKSClusterAdminPolicy via EKS Access Entries"
+  type        = list(string)
+  default     = []
+}
+
 variable "tags" {
   description = "Common resource tags"
   type        = map(string)

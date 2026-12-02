@@ -4,8 +4,30 @@ const { createTelemetry } = require('./telemetry');
 
 const PORT = Number(process.env.PORT || 3000);
 const LOCK_TTL_SECONDS = 300;
-const redis = new Redis(process.env.REDIS_URL || 'redis://redis:6379');
+const REDIS_URL = process.env.REDIS_URL || 'redis://redis:6379';
+const redis = new Redis(REDIS_URL);
+const redisSub = new Redis(REDIS_URL);
 const { register, seatLocksTotal, metricsMiddleware } = createTelemetry('seat-lock');
+
+const sseClients = new Map(); // showId -> Set<res>
+
+redisSub.psubscribe('seat-events:*', (err) => {
+  if (err) console.error('Redis psubscribe error:', err.message);
+});
+
+redisSub.on('pmessage', (_pattern, channel, message) => {
+  const showId = channel.replace('seat-events:', '');
+  const clients = sseClients.get(showId);
+  if (!clients || clients.size === 0) return;
+  for (const clientRes of clients) {
+    clientRes.write(`data: ${message}\n\n`);
+  }
+});
+
+function publishSeatEvent(showId, event) {
+  const payload = JSON.stringify({ ...event, showId: String(showId), timestamp: new Date().toISOString() });
+  redis.publish(`seat-events:${showId}`, payload).catch(() => {});
+}
 
 const RELEASE_LUA = `
 if redis.call("GET", KEYS[1]) == ARGV[1] then
@@ -14,6 +36,12 @@ else
   return 0
 end
 `;
+
+const DEFAULT_SEAT_IDS = [
+  'A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A7', 'A8',
+  'B1', 'B2', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B9', 'B10',
+  'C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10',
+];
 
 const app = express();
 app.use(express.json());
@@ -28,6 +56,28 @@ app.get('/metrics', async (_req, res) => {
   res.end(await register.metrics());
 });
 
+// Real-time Server-Sent Events stream for live seat map updates
+app.get('/seats/stream/:showId', (req, res) => {
+  const showId = String(req.params.showId);
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+  res.write(`data: ${JSON.stringify({ type: 'CONNECTED', showId })}\n\n`);
+
+  if (!sseClients.has(showId)) sseClients.set(showId, new Set());
+  sseClients.get(showId).add(res);
+
+  const keepAlive = setInterval(() => {
+    res.write(': ping\n\n');
+  }, 20000);
+
+  req.on('close', () => {
+    clearInterval(keepAlive);
+    sseClients.get(showId)?.delete(res);
+  });
+});
+
 app.post('/seats/lock', async (req, res) => {
   const { showId, seatId, userId } = req.body || {};
   if (!showId || !seatId || !userId) {
@@ -40,6 +90,7 @@ app.post('/seats/lock', async (req, res) => {
     const result = await redis.set(key, String(userId), 'NX', 'EX', LOCK_TTL_SECONDS);
     if (result === 'OK') {
       seatLocksTotal.inc({ outcome: 'success' });
+      publishSeatEvent(showId, { type: 'LOCKED', seatId, userId: String(userId) });
       return res.status(201).json({
         locked: true,
         key,
@@ -65,6 +116,32 @@ app.post('/seats/lock', async (req, res) => {
   }
 });
 
+app.post('/seats/confirm', async (req, res) => {
+  const { showId, seatId, userId } = req.body || {};
+  if (!showId || !seatId) return res.status(400).json({ error: 'showId and seatId are required' });
+  await redis.del(`seat:${showId}:${seatId}`).catch(() => {});
+  publishSeatEvent(showId, { type: 'BOOKED', seatId, userId: String(userId || '') });
+  res.json({ confirmed: true, showId, seatId });
+});
+
+app.get('/seats/show/:showId', async (req, res) => {
+  const seatList = req.query.seats
+    ? String(req.query.seats).split(',').map((s) => s.trim()).filter(Boolean)
+    : DEFAULT_SEAT_IDS;
+  if (seatList.length === 0) return res.json({ showId: req.params.showId, lockedSeats: {} });
+  const keys = seatList.map((seatId) => `seat:${req.params.showId}:${seatId}`);
+  try {
+    const values = await redis.mget(keys);
+    const lockedSeats = {};
+    seatList.forEach((seatId, idx) => {
+      if (values[idx]) lockedSeats[seatId] = values[idx];
+    });
+    res.json({ showId: req.params.showId, lockedSeats });
+  } catch (_err) {
+    res.status(500).json({ error: 'Failed to inspect show locks' });
+  }
+});
+
 app.get('/seats/lock/:showId/:seatId', async (req, res) => {
   const key = `seat:${req.params.showId}:${req.params.seatId}`;
   try {
@@ -86,6 +163,7 @@ app.delete('/seats/lock', async (req, res) => {
     if (deleted === 0) {
       return res.status(409).json({ released: false, error: 'Lock not owned or already expired' });
     }
+    publishSeatEvent(showId, { type: 'RELEASED', seatId, userId: String(userId) });
     res.json({ released: true, key });
   } catch (_err) {
     res.status(500).json({ error: 'Failed to release seat lock' });

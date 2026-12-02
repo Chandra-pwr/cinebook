@@ -18,6 +18,7 @@ secrets:
 
 ingress:
   enabled: true
+  directServiceRouting: true
   className: nginx
   host: cinebook.local
   annotations:

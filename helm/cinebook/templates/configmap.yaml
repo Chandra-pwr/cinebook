@@ -17,4 +17,5 @@ data:
   SEAT_LOCK_URL: {{ printf "http://%s-seat-lock:3000" .Release.Name | quote }}
   BOOKING_URL: {{ printf "http://%s-booking:3000" .Release.Name | quote }}
   PAYMENT_URL: {{ printf "http://%s-payment:3000" .Release.Name | quote }}
+  API_GATEWAY_HOST: {{ printf "%s-api-gateway:3000" .Release.Name | quote }}
   REDIS_URL: {{ .Values.config.redisUrl | quote }}

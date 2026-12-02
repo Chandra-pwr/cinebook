@@ -8,12 +8,27 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DOC_FILE="${SCRIPT_DIR}/error-based-learning.md"
+TEMPLATE_FILE="${SCRIPT_DIR}/error-based-learning.template.md"
 TODAY="$(date +%Y-%m-%d)"
 
 WHERE="$1"
 ERROR_MSG="$2"
 ROOT_CAUSE="$3"
 SOLUTION="$4"
+
+# On a fresh clone, initialize a brand-new local error-based-learning.md from template
+if [[ ! -f "$DOC_FILE" ]]; then
+  if [[ -f "$TEMPLATE_FILE" ]]; then
+    cp "$TEMPLATE_FILE" "$DOC_FILE"
+  else
+    cat <<'EOF' > "$DOC_FILE"
+# CineBook — Error-Based Learning & Troubleshooting Log
+
+<!-- AUTO-LOGGED-ERRORS-START -->
+<!-- AUTO-LOGGED-ERRORS-END -->
+EOF
+  fi
+fi
 
 python3 - "$DOC_FILE" "$TODAY" "$WHERE" "$ERROR_MSG" "$ROOT_CAUSE" "$SOLUTION" <<'EOF'
 import sys

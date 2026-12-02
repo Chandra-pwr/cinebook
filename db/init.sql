@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
   email VARCHAR(180) UNIQUE NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'user',
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -55,22 +56,40 @@ CREATE TABLE IF NOT EXISTS bookings (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_confirmed_show_seat
+  ON bookings (show_id, seat_id)
+  WHERE status = 'CONFIRMED';
+
 INSERT INTO movies (title, genre, language, duration_mins, rating)
 VALUES
   ('Inception: IMAX Re-Release', 'Sci-Fi / Action', 'English', 148, 'UA'),
   ('Vikramaditya', 'Action / Thriller', 'Hindi', 155, 'UA'),
-  ('Mumbai Monsoon', 'Drama', 'Marathi', 132, 'U')
+  ('Mumbai Monsoon', 'Drama / Musical', 'Marathi', 132, 'U'),
+  ('Ramayana 2: The Legend', 'Action / Adventure / Drama', 'Hindi', 168, 'U'),
+  ('Neon Horizon', 'Sci-Fi / Mystery / Thriller', 'English', 142, 'UA')
 ON CONFLICT DO NOTHING;
 
 INSERT INTO theatres (name, city, total_screens)
 VALUES
   ('PVR ICON Phoenix Palladium', 'Mumbai', 6),
-  ('INOX Inorbit Mall', 'Mumbai', 5)
+  ('INOX Inorbit Mall', 'Mumbai', 5),
+  ('Cinepolis VR Mall', 'Nagpur', 6)
 ON CONFLICT DO NOTHING;
 
 INSERT INTO shows (movie_id, theatre_id, screen_name, show_time, price)
 VALUES
-  (1, 1, 'IMAX-1', NOW() + INTERVAL '3 hours', 450.00),
-  (2, 1, 'Screen-2', NOW() + INTERVAL '4 hours', 300.00),
-  (3, 2, 'Audi-1', NOW() + INTERVAL '5 hours', 250.00)
+  (1, 1, 'IMAX-1', NOW() + INTERVAL '2 hours', 450.00),
+  (1, 1, 'IMAX-1', NOW() + INTERVAL '6 hours', 480.00),
+  (1, 2, 'Screen-3', NOW() + INTERVAL '4 hours', 350.00),
+  (1, 3, 'IMAX-Nagpur', NOW() + INTERVAL '26 hours', 420.00),
+  (2, 1, 'Screen-2', NOW() + INTERVAL '3 hours', 300.00),
+  (2, 2, 'Audi-2', NOW() + INTERVAL '7 hours', 280.00),
+  (2, 3, 'Screen-1', NOW() + INTERVAL '27 hours', 260.00),
+  (3, 2, 'Audi-1', NOW() + INTERVAL '5 hours', 250.00),
+  (3, 1, 'Screen-4', NOW() + INTERVAL '28 hours', 270.00),
+  (4, 3, 'IMAX-Nagpur', NOW() + INTERVAL '2 hours', 380.00),
+  (4, 1, 'IMAX-2', NOW() + INTERVAL '5 hours', 420.00),
+  (4, 2, 'Audi-3', NOW() + INTERVAL '29 hours', 340.00),
+  (5, 3, 'Screen-3', NOW() + INTERVAL '6 hours', 320.00),
+  (5, 1, 'Screen-5', NOW() + INTERVAL '26 hours', 350.00)
 ON CONFLICT DO NOTHING;

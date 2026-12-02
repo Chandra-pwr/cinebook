@@ -1,0 +1,15 @@
+aws_region          = "ap-south-1"
+project_name        = "cinebook"
+environment         = "prod"
+vpc_cidr            = "10.1.0.0/16"
+single_nat_gateway  = false
+cluster_version     = "1.30"
+node_instance_types = ["t3.medium"]
+capacity_type       = "ON_DEMAND"
+desired_size        = 2
+min_size            = 2
+max_size            = 6
+
+# Reuse the dev Jenkins server by adding its jenkins_iam_role_arn output here:
+enable_jenkins                = false
+extra_cluster_admin_role_arns = []

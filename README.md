@@ -4,6 +4,8 @@ CineBook is a **BookMyShow-style** cloud-native movie ticket booking application
 
 This README is written as a **step-by-step beginner guide** so you can run the project locally first, test double-booking prevention, and then deploy it to AWS EKS.
 
+For a deep dive into the microservices topology, Redis Pub/Sub -> SSE real-time seat sync, RabbitMQ event consumer, API contracts, and Terraform prod/dev architecture, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ---
 
 ## 1. How CineBook Works (Simple Overview)
@@ -191,8 +193,8 @@ cinebook/
 │   ├── docker-deployment.md           # Deep guide: multi-stage Dockerfiles, Compose, curl/DB checks
 │   ├── kubernetes-deployment.md       # Deep guide: Terraform EKS, Helm charts, Ingress, HPA, data tier
 │   ├── jenkins-deployment.md          # Deep guide: Jenkins server, credentials, 9-stage CI/CD pipeline
-│   ├── error-based-learning.md        # Real errors encountered & solutions (auto-updated)
-│   └── log-error.sh                   # Helper script to log new errors + fixes
+│   ├── error-based-learning.template.md # Starter template (auto-creates local docs/error-based-learning.md on clone)
+│   └── log-error.sh                   # Helper script to initialize & log new errors + fixes
 ├── AGENTS.md                          # Workspace rule for automatic error logging
 ├── docker-compose.yml                 # Local 13-container stack
 └── Jenkinsfile                        # CI/CD pipeline (diff build -> Trivy -> ECR -> Helm dev/prod)
@@ -207,7 +209,7 @@ For full architecture internals, line-by-line command explanations, and troubles
 - **Docker Deployment:** [docs/docker-deployment.md](docs/docker-deployment.md) — 13-container Compose topology, multi-stage non-root Dockerfiles, `.env` setup, Redis/Postgres verification, and troubleshooting.
 - **Kubernetes (EKS + Helm) Deployment:** [docs/kubernetes-deployment.md](docs/kubernetes-deployment.md) — Terraform VPC/ECR/EKS provisioning, ECR image push, NGINX Ingress, Metrics Server, Prometheus/Grafana, Bitnami Postgres/Redis/RabbitMQ, Helm `dev`/`prod` deploy, and HPA verification.
 - **Jenkins CI/CD Deployment:** [docs/jenkins-deployment.md](docs/jenkins-deployment.md) — Agent CLI setup, required Jenkins plugins, exact 5 credential IDs, `BUILD_ALL=true` initial run, Trivy CVE gate, and dev-to-prod promotion.
-- **Error-Based Learning Log:** [docs/error-based-learning.md](docs/error-based-learning.md) — Real errors solved while building CineBook (auto-updated on new fixes).
+- **Error-Based Learning Template:** [docs/error-based-learning.template.md](docs/error-based-learning.template.md) — Starter template used to create a fresh local `docs/error-based-learning.md` per clone (git-ignored).
 
 ---
 
@@ -465,7 +467,7 @@ To avoid ongoing AWS charges after finishing your demo, **always clean up in thi
 
 ## 6. Troubleshooting & Error-Based Learning
 
-If you hit any error while running Docker, Helm, Terraform, Jenkins, or k6, check [docs/error-based-learning.md](file:///home/chandraprakash/Downloads/CI-CD/cinebook/docs/error-based-learning.md) first — it records real errors encountered in this project along with their root causes and fixes, and is automatically updated when new errors are resolved.
+Each clone starts with a fresh, git-ignored `docs/error-based-learning.md` initialized automatically from [docs/error-based-learning.template.md](docs/error-based-learning.template.md) whenever an error is logged via `./docs/log-error.sh` or the workspace rule in [AGENTS.md](AGENTS.md) — so your local troubleshooting log stays personal and clean for anyone else cloning the repo.
 
 ---
 

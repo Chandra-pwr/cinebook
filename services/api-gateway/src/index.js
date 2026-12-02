@@ -15,12 +15,42 @@ const ROUTES = {
   '/api/payments': process.env.PAYMENT_URL || 'http://payment:3000',
 };
 
+const SERVICE_TARGETS = {
+  auth: ROUTES['/api/auth'],
+  user: ROUTES['/api/users'],
+  movie: ROUTES['/api/movies'],
+  theatre: ROUTES['/api/theatres'],
+  show: ROUTES['/api/shows'],
+  'seat-lock': ROUTES['/api/seats'],
+  booking: ROUTES['/api/bookings'],
+  payment: ROUTES['/api/payments'],
+};
+
 const app = express();
 app.use(express.json());
 app.use(metricsMiddleware);
 
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', service: 'api-gateway', timestamp: new Date().toISOString() });
+});
+
+app.get('/api/services/health', async (_req, res) => {
+  const entries = await Promise.all(
+    Object.entries(SERVICE_TARGETS).map(async ([name, baseUrl]) => {
+      try {
+        const r = await fetch(`${baseUrl}/health`);
+        const body = await r.json();
+        return [name, { status: r.ok ? 'ok' : 'degraded', code: r.status, details: body }];
+      } catch (err) {
+        return [name, { status: 'down', error: err.message }];
+      }
+    })
+  );
+  res.json({
+    gateway: 'ok',
+    services: Object.fromEntries(entries),
+    timestamp: new Date().toISOString(),
+  });
 });
 
 app.get('/metrics', async (_req, res) => {
@@ -49,12 +79,30 @@ app.use('/api', async (req, res) => {
       headers,
       body: hasBody ? JSON.stringify(req.body || {}) : undefined,
     });
-    const text = await upstreamRes.text();
+    const contentType = upstreamRes.headers.get('content-type') || 'application/json';
     res.status(upstreamRes.status);
-    res.set('Content-Type', upstreamRes.headers.get('content-type') || 'application/json');
+    res.set('Content-Type', contentType);
+
+    if (contentType.includes('text/event-stream') && upstreamRes.body) {
+      res.set('Cache-Control', 'no-cache');
+      res.set('X-Accel-Buffering', 'no');
+      res.flushHeaders?.();
+      const reader = upstreamRes.body.getReader();
+      req.on('close', () => reader.cancel().catch(() => {}));
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        res.write(value);
+      }
+      return res.end();
+    }
+
+    const text = await upstreamRes.text();
     res.send(text);
   } catch (err) {
-    res.status(502).json({ error: 'Upstream service unavailable', detail: err.message });
+    if (!res.headersSent) {
+      res.status(502).json({ error: 'Upstream service unavailable', detail: err.message });
+    }
   }
 });
 

@@ -104,3 +104,39 @@ variable "extra_tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "enable_jenkins" {
+  description = "Provision Jenkins CI/CD EC2 server, Security Group, and IAM Role in dev VPC"
+  type        = bool
+  default     = true
+}
+
+variable "jenkins_instance_type" {
+  description = "EC2 instance type for Jenkins CI/CD server"
+  type        = string
+  default     = "t3.medium"
+}
+
+variable "jenkins_key_name" {
+  description = "Optional EC2 key pair for SSH (leave empty to connect via AWS SSM Session Manager)"
+  type        = string
+  default     = ""
+}
+
+variable "allowed_jenkins_cidrs" {
+  description = "CIDR blocks allowed to reach Jenkins UI on port 8080 (set [\"<YOUR_IP>/32\"] in terraform.tfvars)"
+  type        = list(string)
+  default     = []
+}
+
+variable "allowed_ssh_cidrs" {
+  description = "Optional CIDR blocks allowed for SSH port 22 (prefer empty + AWS SSM Session Manager)"
+  type        = list(string)
+  default     = []
+}
+
+variable "extra_cluster_admin_role_arns" {
+  description = "Additional IAM role ARNs granted EKS cluster admin access via Access Entries"
+  type        = list(string)
+  default     = []
+}

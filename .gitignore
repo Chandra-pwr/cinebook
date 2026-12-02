@@ -24,3 +24,4 @@ __pycache__/
 .env.*
 !.env.example
 docs/.pending-errors.log
+docs/error-based-learning.md

@@ -37,3 +37,8 @@ output "node_role_arn" {
   description = "IAM role ARN of the EKS worker nodes"
   value       = aws_iam_role.node.arn
 }
+
+output "ebs_csi_role_arn" {
+  description = "IRSA IAM role ARN for the AWS EBS CSI Driver addon"
+  value       = var.enable_ebs_csi_driver ? aws_iam_role.ebs_csi[0].arn : null
+}

@@ -41,6 +41,14 @@ Git Push / Trigger
 
 ## 2. Step 1 — Prepare the Jenkins Server & Agent Tools
 
+### Terraform-Provisioned Jenkins EC2 (Recommended for AWS)
+Terraform ([terraform/modules/jenkins](file:///home/chandraprakash/Downloads/CI-CD/cinebook/terraform/modules/jenkins/main.tf)) automatically provisions the AWS Jenkins EC2 host, Security Group (`8080` restricted to `allowed_jenkins_cidrs`), IAM Instance Profile (SSM + ECR push + EKS `DescribeCluster`), EKS `aws_eks_access_entry` admin binding, and installs `git`, `docker`, `jenkins`, `trivy`, `aws`, `kubectl`, and `helm` via `user_data`. Retrieve the URL and SSM command after `terraform apply`:
+```bash
+cd cinebook/terraform/envs/dev
+terraform output jenkins_url
+terraform output jenkins_ssm_command
+```
+
 ### Required Tools on the Jenkins Agent
 The Jenkins agent executing `Jenkinsfile` must have these CLI tools in `$PATH`:
 - `git`

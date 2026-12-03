@@ -1,0 +1,19 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+
+scrape_configs:
+  - job_name: cinebook-microservices
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - api-gateway:3000
+          - auth:3000
+          - user:3000
+          - movie:3000
+          - theatre:3000
+          - show:3000
+          - seat-lock:3000
+          - booking:3000
+          - payment:3000
+          - frontend:8080

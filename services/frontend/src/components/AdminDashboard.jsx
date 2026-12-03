@@ -170,6 +170,7 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
   const [emails, setEmails] = useState([]);
   const [smtpConfigured, setSmtpConfigured] = useState(false);
   const [health, setHealth] = useState(null);
+  const [metricsData, setMetricsData] = useState(null);
   const [healthLatencyMs, setHealthLatencyMs] = useState(0);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [bookingSearch, setBookingSearch] = useState('');
@@ -199,6 +200,10 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
           setHealth(d);
           setHealthLatencyMs(Math.round(performance.now() - start));
         })
+        .catch(() => {}),
+      fetch('/api/services/metrics')
+        .then((r) => r.json())
+        .then((d) => setMetricsData(d))
         .catch(() => {}),
     ]);
   }
@@ -716,6 +721,65 @@ export function AdminDashboardView({ user, movies, onRefreshMovies, notify, onRe
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            <div className="cb-card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, flexWrap: 'wrap', gap: 8 }}>
+                <div>
+                  <div style={{ fontSize: 12, color: '#64748b', fontWeight: 700 }}>LIVE PROMETHEUS TELEMETRY (/metrics)</div>
+                  <h3 style={{ margin: '2px 0 0', fontSize: 16 }}>Microservice RED &amp; Business Counters</h3>
+                </div>
+                {metricsData?.businessTotals && (
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 11.5, fontWeight: 700 }}>
+                    <span style={{ background: '#dcfce7', color: '#166534', padding: '4px 10px', borderRadius: 999 }}>
+                      Locks OK: {metricsData.businessTotals.seatLocksSuccess} (409 Conflicts: {metricsData.businessTotals.seatLocksConflict})
+                    </span>
+                    <span style={{ background: '#e0f2fe', color: '#0369a1', padding: '4px 10px', borderRadius: 999 }}>
+                      Bookings: {metricsData.businessTotals.bookingsConfirmed} OK / {metricsData.businessTotals.bookingsFailed} Failed
+                    </span>
+                    <span style={{ background: '#f3e8ff', color: '#6b21a8', padding: '4px 10px', borderRadius: 999 }}>
+                      Payments: {metricsData.businessTotals.paymentsSuccess} OK
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="cb-table-wrap">
+                <table className="cb-table">
+                  <thead>
+                    <tr>
+                      <th>Service</th>
+                      <th>Status</th>
+                      <th>HTTP Requests</th>
+                      <th>5xx Errors</th>
+                      <th>Avg Latency</th>
+                      <th>Memory (RSS)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {metricsData?.services ? (
+                      Object.entries(metricsData.services).map(([svc, m]) => (
+                        <tr key={svc}>
+                          <td><strong>{svc}</strong></td>
+                          <td>
+                            <span style={{ color: m.status === 'ok' ? '#16a34a' : '#dc2626', fontWeight: 700 }}>
+                              {(m.status || 'unknown').toUpperCase()}
+                            </span>
+                          </td>
+                          <td>{m.totalRequests ?? '—'}</td>
+                          <td style={{ color: (m.errors5xx || 0) > 0 ? '#dc2626' : '#16a34a', fontWeight: 700 }}>{m.errors5xx ?? 0}</td>
+                          <td>{m.avgLatencyMs != null ? `${m.avgLatencyMs} ms` : '—'}</td>
+                          <td>{m.memoryMb != null ? `${m.memoryMb} MB` : '—'}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr>
+                        <td colSpan={6} style={{ textAlign: 'center', color: '#64748b' }}>Loading live Prometheus /metrics...</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))' }}>

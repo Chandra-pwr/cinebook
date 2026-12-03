@@ -1,5 +1,6 @@
 const express = require('express');
 const config = require('./config/app.config');
+const { scrapeAllServiceMetrics } = require('./services/metrics.service');
 const { createTelemetry } = require('./telemetry');
 
 const { register, metricsMiddleware } = createTelemetry(config.serviceName);
@@ -34,6 +35,15 @@ app.get('/api/services/health', async (_req, res) => {
 app.get('/metrics', async (_req, res) => {
   res.set('Content-Type', register.contentType);
   res.end(await register.metrics());
+});
+
+app.get('/api/services/metrics', async (_req, res) => {
+  try {
+    const summary = await scrapeAllServiceMetrics(config.serviceTargets, register);
+    res.json(summary);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to scrape Prometheus metrics', detail: err.message });
+  }
 });
 
 app.use('/api', async (req, res) => {
